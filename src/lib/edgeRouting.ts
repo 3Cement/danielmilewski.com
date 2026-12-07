@@ -32,6 +32,53 @@ export function legacyRedirectLocation(pathname: string, search: string): string
   return null;
 }
 
+// First path segments served by the Next.js app. Static files in public/ are
+// answered by the assets binding before the Worker runs, so any other
+// root-level path can only be a 404. Answering it here keeps scanners probing
+// random URLs from loading and rendering the whole Next.js server.
+const KNOWN_ROOT_SEGMENTS = new Set([
+  "en",
+  "pl",
+  ".well-known",
+  "_next",
+  "api",
+  "docs",
+  "mcp",
+  "feed.xml",
+  "llms.txt",
+  "opengraph-image",
+  "robots.txt",
+  "sitemap.xml",
+]);
+
+export function isKnownRootPath(pathname: string): boolean {
+  if (pathname === "/") {
+    return true;
+  }
+  const segment = pathname.split("/")[1] ?? "";
+  return KNOWN_ROOT_SEGMENTS.has(segment);
+}
+
+const STATIC_NOT_FOUND_HTML =
+  '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+  '<meta name="robots" content="noindex,nofollow"><title>Page not found — Daniel Milewski</title></head>' +
+  '<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#303cb8;color:#fff;font-family:Helvetica Neue,Arial,system-ui,sans-serif">' +
+  '<main style="padding:2rem;text-align:center"><p style="margin:0;font-size:6rem;font-weight:900;line-height:1">404</p>' +
+  '<p>The page you are looking for does not exist.</p>' +
+  '<p><a href="/" style="color:#fff;font-weight:700;border-bottom:2px solid #f47a42;text-decoration:none">Back to home</a></p></main></body></html>';
+
+export function staticNotFoundResponse(method: string): Response {
+  return new Response(method === "HEAD" ? null : STATIC_NOT_FOUND_HTML, {
+    status: 404,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "public, max-age=0, must-revalidate",
+      "Cloudflare-CDN-Cache-Control": "public, max-age=86400",
+      "X-Robots-Tag": "noindex",
+    },
+  });
+}
+
 export function isContactPath(pathname: string): boolean {
   return pathname === "/en/contact" || pathname === "/pl/contact";
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { localeFromRequest } from "@/i18n/localePreference";
-import { edgeCacheDirective, legacyRedirectLocation, withEdgeCache } from "@/lib/edgeRouting";
+import { edgeCacheDirective, isKnownRootPath, legacyRedirectLocation, staticNotFoundResponse, withEdgeCache } from "@/lib/edgeRouting";
 
 describe("localeFromRequest", () => {
   it("prefers the locale cookie over Accept-Language", () => {
@@ -54,5 +54,21 @@ describe("withEdgeCache", () => {
 
     expect(response.headers.get("Cloudflare-CDN-Cache-Control")).toBe("public, max-age=3600");
     expect(response.headers.get("Cache-Control")).toBe("public, max-age=0, must-revalidate");
+  });
+});
+
+describe("static 404 for unknown root paths", () => {
+  it("lets app routes through and answers anything else cheaply", async () => {
+    for (const path of ["/", "/en", "/pl/blog/x", "/en/zzz", "/robots.txt", "/sitemap.xml", "/feed.xml", "/llms.txt", "/mcp", "/mcp/x", "/api/analytics", "/docs/mcp", "/.well-known/api-catalog", "/_next/image", "/opengraph-image"]) {
+      expect(isKnownRootPath(path), path).toBe(true);
+    }
+    for (const path of ["/admin", "/wp-login.php", "/.env", "/favicon.ico", "/a1", "/xmlrpc.php"]) {
+      expect(isKnownRootPath(path), path).toBe(false);
+    }
+    const res = staticNotFoundResponse("GET");
+    expect(res.status).toBe(404);
+    expect(res.headers.get("Cloudflare-CDN-Cache-Control")).toBe("public, max-age=86400");
+    expect(await res.text()).toContain("404");
+    expect(await staticNotFoundResponse("HEAD").text()).toBe("");
   });
 });

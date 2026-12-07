@@ -1,6 +1,6 @@
 import { AGENT_DISCOVERY_LINK_HEADER } from "../src/lib/agentDiscovery";
 import { localeFromRequest } from "../src/i18n/localePreference";
-import { legacyRedirectLocation, withEdgeCache } from "../src/lib/edgeRouting";
+import { isKnownRootPath, legacyRedirectLocation, staticNotFoundResponse, withEdgeCache } from "../src/lib/edgeRouting";
 
 type OpenNextWorker = {
   fetch: (request: Request, env: unknown, ctx: ExecutionContext) => Promise<Response> | Response;
@@ -41,7 +41,7 @@ function earlyResponse(request: Request): Response | null {
 
   const location = legacyRedirectLocation(url.pathname, url.search);
   if (!location) {
-    return null;
+    return isKnownRootPath(url.pathname) ? null : staticNotFoundResponse(request.method);
   }
 
   return new Response(null, {
